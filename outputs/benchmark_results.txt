@@ -1,0 +1,46 @@
+======================================================================
+CORRECTNESS TESTS
+======================================================================
+[Merge sort]  matches built-in sorted() on 5 test sizes ........ PASS
+[Knapsack DP] equals brute-force optimum on 30 random cases ..... PASS
+[Dijkstra]    equals Floyd-Warshall on 10 random graphs ......... PASS
+[NN-TSP]      tour length / optimal tour (20 cases, 6 stops): avg 1.071, worst 1.203, never below 1.0: PASS
+
+======================================================================
+RUNTIME SCALING (milliseconds, best of 3)
+======================================================================
+
+Sorting parcels      n    MergeSort   InsertionSort   built-in sorted
+                    100        0.14            0.32             0.014
+                    500        0.94            9.37             0.125
+                   1000        2.15           40.67             0.248
+                   2000        4.70          170.18             0.440
+                   4000        9.95          584.02             1.188
+
+Knapsack DP     (n parcels, W capacity)   cells=n*W    time(ms)
+                         50 x  100              5000        0.38
+                        100 x  200             20000        1.64
+                        200 x  400             80000        7.32
+                        400 x  800            320000       35.64
+
+Dijkstra (single source)   V vertices   time(ms)
+                               100        0.08
+                               500        0.50
+                              1000        1.10
+                              2000        3.37
+                              4000        7.74
+
+NN-TSP on 500-node graph   k stops   time(ms)   (includes k+1 Dijkstra runs)
+                                 5        3.39
+                                10        6.33
+                                20       12.68
+                                40       25.13
+                                80       55.76
+
+======================================================================
+FULL PIPELINE: SMALL vs LARGE DATASET
+======================================================================
+small:   10 parcels,  10 nodes, capacity  20 kg | loaded   4 parcels (20 kg, score 128) |   3 stops, route 30 km
+       sort     0.02 ms | knapsack     0.04 ms | route (Dijkstra+NN)     0.07 ms
+large: 1000 parcels, 500 nodes, capacity 150 kg | loaded  82 parcels (150 kg, score 2349) |  75 stops, route 1084 km
+       sort     3.64 ms | knapsack    19.84 ms | route (Dijkstra+NN)    67.25 ms
