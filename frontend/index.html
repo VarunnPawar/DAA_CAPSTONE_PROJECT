@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini-Courier Planner — Graph &amp; Algorithm Visualizer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="5" cy="18" r="2.5"></circle>
+            <circle cx="19" cy="6" r="2.5"></circle>
+            <circle cx="18" cy="18" r="2.5"></circle>
+            <circle cx="6" cy="6" r="2.5"></circle>
+            <path d="M7.5 6h9"></path>
+            <path d="M5 15.5v-7"></path>
+            <path d="M7.2 16.5 16.8 7.5"></path>
+            <path d="M18.5 8.5v7"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>Mini-Courier Planner</h1>
+          <p class="subtitle">Merge Sort &middot; 0/1 Knapsack DP &middot; Dijkstra &middot; Nearest-Neighbour TSP</p>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="segmented" role="group" aria-label="Dataset preset">
+          <button class="seg-btn active" data-dataset="small" id="btnDatasetSmall">Small (10p / 10n)</button>
+          <button class="seg-btn" data-dataset="large" id="btnDatasetLarge">Large (1000p / 500n)</button>
+          <button class="seg-btn" data-dataset="custom" id="btnDatasetCustom">Custom</button>
+        </div>
+
+        <label class="param-field" title="Maximum van weight capacity in kg">
+          <span>Capacity</span>
+          <input type="number" id="inputCapacity" min="1" max="5000" value="20" />
+          <span class="unit">kg</span>
+        </label>
+
+        <label class="param-field" title="Starting &amp; ending depot node ID">
+          <span>Depot</span>
+          <input type="number" id="inputDepot" min="0" value="0" />
+        </label>
+
+        <button class="btn-primary" id="btnRunPlanner">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6,4 20,12 6,20"></polygon>
+          </svg>
+          Run Planner
+        </button>
+      </div>
+    </header>
+
+    <!-- Error / Status Banner -->
+    <div class="alert-banner hidden" id="alertBanner" role="alert">
+      <span id="alertText"></span>
+      <button class="alert-close" id="btnCloseAlert" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <!-- KPI Summary Strip -->
+    <section class="kpi-grid" aria-label="Trip summary metrics">
+      <div class="kpi-card">
+        <div class="kpi-label">Loaded Parcels</div>
+        <div class="kpi-value" id="kpiLoaded">—</div>
+        <div class="kpi-sub" id="kpiLoadedSub">Waiting for plan</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Van Weight</div>
+        <div class="kpi-value" id="kpiWeight">—</div>
+        <div class="kpi-bar-wrap">
+          <div class="kpi-bar"><div class="kpi-bar-fill" id="kpiUtilBar" style="width: 0%"></div></div>
+          <span class="kpi-sub" id="kpiWeightSub">0% used</span>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Knapsack Score</div>
+        <div class="kpi-value accent-emerald" id="kpiScore">—</div>
+        <div class="kpi-sub" id="kpiScoreSub">Priority + Urgency bonus</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Route Distance</div>
+        <div class="kpi-value accent-indigo" id="kpiDistance">—</div>
+        <div class="kpi-sub" id="kpiDistanceSub">—</div>
+      </div>
+    </section>
+
+    <!-- Workspace Navigation Tabs -->
+    <nav class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-tab="graph" role="tab" aria-selected="true">Road Graph &amp; Route</button>
+      <button class="tab-btn" data-tab="dp" role="tab" aria-selected="false">Parcels &amp; DP Table</button>
+      <button class="tab-btn" data-tab="analytics" role="tab" aria-selected="false">Analytics &amp; Benchmarks</button>
+      <button class="tab-btn" data-tab="editor" role="tab" aria-selected="false">Data Editor</button>
+    </nav>
+
+    <!-- TAB 1: Road Graph & Route -->
+    <main class="tab-panel active" id="tab-graph">
+      <div class="graph-workspace">
+        <div class="graph-stage card">
+          <!-- Floating Toolbar Top-Left -->
+          <div class="graph-toolbar">
+            <div class="segmented small" role="group" aria-label="Graph visibility mode">
+              <button class="seg-btn active" id="btnViewFull" title="Show entire road network">Full Graph</button>
+              <button class="seg-btn" id="btnViewRoute" title="Focus on route nodes and immediate neighbors">Route Subgraph</button>
+            </div>
+            <label class="toggle-chip">
+              <input type="checkbox" id="chkEdgeWeights" checked />
+              <span>Weights</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="chkNodeLabels" checked />
+              <span>Labels</span>
+            </label>
+            <button class="btn-ghost" id="btnRelayout" title="Recompute force-directed layout">Re-layout</button>
+            <button class="btn-ghost" id="btnFitView" title="Fit graph to canvas">Fit</button>
+            <div class="zoom-group">
+              <button class="btn-ghost icon-btn" id="btnZoomOut" title="Zoom out">&minus;</button>
+              <button class="btn-ghost icon-btn" id="btnZoomIn" title="Zoom in">+</button>
+            </div>
+          </div>
+
+          <!-- Legend Top-Right -->
+          <div class="graph-legend">
+            <span class="leg-item"><i class="dot dot-depot"></i>Depot</span>
+            <span class="leg-item"><i class="dot dot-stop"></i>Delivery Stop</span>
+            <span class="leg-item"><i class="dot dot-transit"></i>Road Transit</span>
+            <span class="leg-item"><i class="dot dot-idle"></i>Unvisited</span>
+            <span class="leg-item"><i class="line line-route"></i>Planned Route</span>
+          </div>
+
+          <!-- Interactive Canvas -->
+          <canvas id="graphCanvas"></canvas>
+
+          <!-- Hover Tooltip -->
+          <div class="canvas-tooltip hidden" id="graphTooltip"></div>
+
+          <!-- Floating Playback Controls Bottom -->
+          <div class="playback-bar">
+            <button class="btn-secondary small" id="btnPlayPause">Play Route</button>
+            <button class="btn-ghost small" id="btnPrevLeg" title="Previous delivery leg">&larr; Prev</button>
+            <button class="btn-ghost small" id="btnNextLeg" title="Next delivery leg">Next &rarr;</button>
+            <button class="btn-ghost small" id="btnResetLeg" title="Show complete tour">All Legs</button>
+            <div class="playback-status" id="playbackStatus">Showing full tour</div>
+            <button class="btn-ghost small" id="btnSpeedToggle" title="Toggle animation speed">1x</button>
+          </div>
+        </div>
+
+        <!-- Right Details Sidebar -->
+        <aside class="route-sidebar">
+          <div class="card sidebar-card">
+            <div class="card-header">
+              <h2>Planned Route</h2>
+              <span class="pill-mono" id="timingBadge">— ms</span>
+            </div>
+            <div class="route-seq-block">
+              <div class="mini-label">Stop Order (Nearest-Neighbour TSP)</div>
+              <div class="path-pills" id="stopOrderPills"></div>
+            </div>
+            <div class="route-seq-block">
+              <div class="mini-label">Actual Road Path (Dijkstra Shortest Paths)</div>
+              <div class="path-pills muted" id="fullPathPills"></div>
+            </div>
+            <div class="stage-timings" id="stageTimingsBar"></div>
+          </div>
+
+          <div class="card sidebar-card legs-card">
+            <div class="card-header">
+              <h2>Delivery Legs</h2>
+              <span class="mini-label">Click a leg to inspect</span>
+            </div>
+            <div class="legs-list" id="legsList"></div>
+          </div>
+
+          <div class="card sidebar-card">
+            <div class="card-header">
+              <h2>Trip Cargo Split</h2>
+              <span class="mini-label" id="cargoSplitCount">—</span>
+            </div>
+            <div class="cargo-split">
+              <div>
+                <div class="mini-label accent-emerald">Loaded</div>
+                <div class="parcel-chips" id="loadedChips"></div>
+              </div>
+              <div>
+                <div class="mini-label">Left for Next Trip</div>
+                <div class="parcel-chips" id="leftChips"></div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- TAB 2: Parcels & DP Table -->
+    <main class="tab-panel" id="tab-dp">
+      <div class="dp-workspace">
+        <section class="card panel-pad">
+          <div class="card-header">
+            <div>
+              <h2>Merge-Sorted Parcels</h2>
+              <p class="panel-sub">Sorted by earliest deadline first, ties broken by highest priority. Score = priority + 3 &times; max(0, 12 &minus; deadline).</p>
+            </div>
+            <div class="filter-group">
+              <input type="search" id="parcelSearch" class="search-input" placeholder="Filter ID or node..." />
+              <select id="parcelStatusFilter" class="select-input">
+                <option value="all">All Parcels</option>
+                <option value="selected">Loaded Only</option>
+                <option value="left">Left Behind</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>ID</th>
+                  <th>Weight</th>
+                  <th>Priority</th>
+                  <th>Deadline</th>
+                  <th>Score</th>
+                  <th>Dest Node</th>
+                  <th>Decision</th>
+                </tr>
+              </thead>
+              <tbody id="parcelsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card panel-pad">
+          <div class="card-header">
+            <div>
+              <h2>0/1 Knapsack DP Table</h2>
+              <p class="panel-sub">Backtracked optimal cells are highlighted in green. Hover any cell to inspect the recurrence.</p>
+            </div>
+            <div class="dp-inspector" id="dpInspector">Hover a DP cell to inspect recurrence</div>
+          </div>
+          <div class="dp-container" id="dpContainer"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 3: Analytics & Benchmarks -->
+    <main class="tab-panel" id="tab-analytics">
+      <div class="analytics-grid">
+        <section class="card panel-pad">
+          <div class="card-header">
+            <div>
+              <h2>Parcel Score &amp; Weight Breakdown</h2>
+              <p class="panel-sub">Base priority vs urgency bonus across sorted parcels (top 30 shown for large datasets).</p>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartParcelScores"></canvas>
+          </div>
+        </section>
+
+        <section class="card panel-pad">
+          <div class="card-header">
+            <div>
+              <h2>Pipeline Stage Runtime</h2>
+              <p class="panel-sub">Current run timings vs small &amp; large benchmark runs (log scale).</p>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartStageRuntime"></canvas>
+          </div>
+        </section>
+
+        <section class="card panel-pad">
+          <div class="card-header">
+            <div>
+              <h2>Sorting Scaling: O(n log n) vs O(n&sup2;)</h2>
+              <p class="panel-sub">Merge Sort vs Insertion Sort vs Python Timsort (from benchmark_results.txt).</p>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartSortingScale"></canvas>
+          </div>
+        </section>
+
+        <section class="card panel-pad">
+          <div class="card-header">
+            <div>
+              <h2>Knapsack, Dijkstra &amp; NN-TSP Scaling</h2>
+              <p class="panel-sub">Normalized scaling curves from benchmark_results.txt.</p>
+            </div>
+            <div class="segmented small">
+              <button class="seg-btn active" data-scale="knapsack" id="btnScaleKnap">Knapsack</button>
+              <button class="seg-btn" data-scale="dijkstra" id="btnScaleDij">Dijkstra</button>
+              <button class="seg-btn" data-scale="tsp" id="btnScaleTsp">NN-TSP</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartAlgoScale"></canvas>
+          </div>
+        </section>
+      </div>
+
+      <section class="card panel-pad correctness-section">
+        <div class="card-header">
+          <div>
+            <h2>Correctness Verification Suite</h2>
+            <p class="panel-sub">Automated checks from <code>benchmark.py</code></p>
+          </div>
+        </div>
+        <div class="checks-grid" id="correctnessChecks"></div>
+      </section>
+    </main>
+
+    <!-- TAB 4: Data Editor -->
+    <main class="tab-panel" id="tab-editor">
+      <div class="editor-grid">
+        <!-- Parcels Editor -->
+        <section class="card panel-pad">
+          <div class="card-header">
+            <div>
+              <h2>Parcels (<span id="editorParcelCount">0</span>)</h2>
+              <p class="panel-sub">Add, edit, remove, or paste CSV rows (<code>id,weight,priority,deadline,dest</code>).</p>
+            </div>
+            <div class="btn-row">
+              <button class="btn-ghost small" id="btnImportParcelsCsv">Paste CSV</button>
+              <button class="btn-ghost small" id="btnResetCustom">Reset to Small</button>
+            </div>
+          </div>
+
+          <form class="inline-form" id="addParcelForm">
+            <input type="text" id="newParcelId" placeholder="ID (P11)" required />
+            <input type="number" id="newParcelWeight" placeholder="Weight (kg)" min="1" required />
+            <input type="number" id="newParcelPriority" placeholder="Priority (1-10)" min="1" max="10" required />
+            <input type="number" id="newParcelDeadline" placeholder="Deadline (h)" min="0" required />
+            <input type="number" id="newParcelDest" placeholder="Dest node" min="0" required />
+            <button type="submit" class="btn-secondary small">+ Add</button>
+          </form>
+
+          <div class="table-scroll editor-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Weight</th>
+                  <th>Priority</th>
+                  <th>Deadline</th>
+                  <th>Dest</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="editorParcelsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Road Network Edges Editor -->
+        <section class="card panel-pad">
+          <div class="card-header">
+            <div>
+              <h2>Road Network Edges (<span id="editorEdgeCount">0</span>)</h2>
+              <p class="panel-sub">Undirected weighted roads (<code>u,v,distance</code>). All delivery nodes must connect to Depot.</p>
+            </div>
+            <div class="btn-row">
+              <button class="btn-ghost small" id="btnImportEdgesCsv">Paste CSV</button>
+              <button class="btn-primary small" id="btnApplyAndRun">Apply &amp; Run Planner</button>
+            </div>
+          </div>
+
+          <form class="inline-form edge-form" id="addEdgeForm">
+            <input type="number" id="newEdgeU" placeholder="Node u" min="0" required />
+            <input type="number" id="newEdgeV" placeholder="Node v" min="0" required />
+            <input type="number" id="newEdgeDist" placeholder="Distance (km)" min="0.1" step="0.1" required />
+            <button type="submit" class="btn-secondary small">+ Add Road</button>
+          </form>
+
+          <div class="table-scroll editor-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>From (u)</th>
+                  <th>To (v)</th>
+                  <th>Distance (km)</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="editorEdgesBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- CSV Import Modal -->
+  <div class="modal-backdrop hidden" id="csvModal">
+    <div class="modal-card card">
+      <div class="card-header">
+        <h2 id="csvModalTitle">Import CSV</h2>
+        <button class="alert-close" id="btnCloseCsvModal">&times;</button>
+      </div>
+      <p class="panel-sub" id="csvModalHint"></p>
+      <textarea id="csvModalText" rows="10" class="csv-textarea" spellcheck="false"></textarea>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="btnCancelCsvModal">Cancel</button>
+        <button class="btn-primary" id="btnConfirmCsvModal">Import &amp; Replace</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

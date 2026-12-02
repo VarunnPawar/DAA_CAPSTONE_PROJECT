@@ -126,12 +126,15 @@ Nearest-Neighbour has no constant-factor guarantee (can be far from optimal on a
 pip install matplotlib          # only needed for charts
 python courier_planner.py       # full demo on the small dataset (prints sorted list, DP table, route)
 python benchmark.py             # correctness tests, runtime tables, creates the charts + large dataset
+python server.py                # launch the interactive web frontend at http://127.0.0.1:8000
 ```
 
 Files
 ```
 courier_planner.py   all algorithms + integrated planner
 benchmark.py         tests, timing, charts
+server.py            HTTP API server serving the interactive frontend
+frontend/            HTML/CSS/JS UI with interactive road graph, DP heatmap, charts, and editor
 data/                parcels_small.csv, graph_small.csv, parcels_large.csv, graph_large.csv
 outputs/             sample_run_output.txt, benchmark_results.txt, chart1-3 PNG
 ```
